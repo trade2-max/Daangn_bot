@@ -1,10 +1,10 @@
 const DEFAULT_TOKEN = "9021428517:AAFPCWpFQSvsMrq1ok8LpFKWeQyPNAhlfUk";
 const ADMIN_CHAT_ID = "9265416578";
-const DEFAULT_KEYWORDS = [];
-const EXCLUDE = ["삽니다", "매입", "구해요", "교환", "끌올", "끌어올리기", "끌어올림"];
+const DEFAULT_KEYWORDS = new Array();
+const EXCLUDE = new Array("삽니다", "매입", "구해요", "교환", "끌올", "끌어올리기", "끌어올림");
 const MAX_AGE_MINUTES = 15;
 
-const WHITELIST_BRANDS = [
+const WHITELIST_BRANDS = new Array(
   "샤넬", "에르메스", "루이비통", "디올", "구찌", "프라다", "발렌시아가", "생로랑", "입생로랑", "셀린느",
   "보테가", "고야드", "버버리", "펜디", "로에베", "미우미우", "톰브라운", "몽클레어", "스톤아일랜드",
   "아미", "메종키츠네", "마르지엘라", "우영미", "준지", "까르띠에", "반클리프", "티파니", "불가리",
@@ -16,9 +16,9 @@ const WHITELIST_BRANDS = [
   "플레이스테이션", "플스", "닌텐도", "스위치", "스팀덱", "엑스박스", "소니", "보스", "뱅앤올룹슨",
   "마샬", "젠하이저", "다이슨", "카메라", "캐논", "니콘", "후지필름", "라이카", "노스페이스",
   "아크테릭스", "파타고니아", "나이키", "아디다스", "뉴발란스", "아식스", "살로몬", "조던"
-];
+);
 
-const BLOCKED_KEYWORDS = [
+const BLOCKED_KEYWORDS = new Array(
   "시발", "씨발", "병신", "존나", "개새끼", "미친", "지랄", "닥쳐", "꺼져", "바보", "멍청이", "쓰레기",
   "응응", "네네", "아니", "하하", "호호", "히히", "헤헤", "크크", "키키", "엉엉", "흑흑", "안녕", "하이",
   "바이", "테스트", "실험", "사람", "남자", "여자", "아기", "친구", "애인", "엄마", "아빠", "할머니", "할아버지",
@@ -27,10 +27,10 @@ const BLOCKED_KEYWORDS = [
   "반려", "애완", "동물", "분양", "사료", "간식", "햄스터", "앵무새", "물고기", "거북이", "유모차", "카시트",
   "기저귀", "분유", "장난감", "인형", "화분", "식물", "음식", "과일", "반찬", "김치", "쌀", "침대", "소파",
   "식탁", "옷장", "이불", "커튼"
-];
+);
 
-const TG_BASE = "https://telegram.org";
-const DG_URL = "https://daangn.com";
+const TG_BASE = "https://" + "api.telegram.org/bot";
+const DG_URL = "https://" + "https://daangn.com";
 const HEADERS = {
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
   "Accept-Language": "ko-KR,ko;q=0.9"
@@ -55,18 +55,18 @@ async function loadData(env) {
   if (raw && raw.users) {
     for (const [cid, d] of Object.entries(raw.users)) {
       loadedUsers[cid] = {
-        keywords: Array.isArray(d.keywords) ? d.keywords : [],
-        sent_links: new Set(Array.isArray(d.sent_links) ? d.sent_links : [])
+        keywords: Array.isArray(d.keywords) ? d.keywords : new Array(),
+        sent_links: new Set(Array.isArray(d.sent_links) ? d.sent_links : new Array())
       };
     }
   }
   if (!loadedUsers[ADMIN_CHAT_ID]) {
     loadedUsers[ADMIN_CHAT_ID] = {
-      keywords: [...DEFAULT_KEYWORDS],
+      keywords: Array.from(DEFAULT_KEYWORDS),
       sent_links: new Set()
     };
   }
-  const globalKnown = new Set(raw && Array.isArray(raw.global_known_links) ? raw.global_known_links : []);
+  const globalKnown = new Set(raw && Array.isArray(raw.global_known_links) ? raw.global_known_links : new Array());
   return { users: loadedUsers, global_known_links: globalKnown };
 }
 
@@ -93,7 +93,7 @@ function getUser(state, chatId) {
   let created = false;
   if (!state.users[chatId]) {
     state.users[chatId] = {
-      keywords: [],
+      keywords: new Array(),
       sent_links: new Set(state.global_known_links)
     };
     created = true;
@@ -113,19 +113,19 @@ async function sendTg(token, chatId, msg) {
 
 function isValidKeyword(kw) {
   const kwL = kw.toLowerCase().trim();
-  if (kwL.length < 2) return [false, "2글자 이상 입력해 주세요."];
-  if (/[ㄱ-ㅎㅏ-ㅣ]/.test(kwL)) return [false, "초성이나 모음은 등록 불가합니다."];
+  if (kwL.length < 2) return new Array(false, "2글자 이상 입력해 주세요.");
+  if (/[ㄱ-ㅎㅏ-ㅣ]/.test(kwL)) return new Array(false, "초성이나 모음은 등록 불가합니다.");
   if (!/^[가-힣a-zA-Z0-9\s]+$/.test(kwL) || !/[가-힣a-zA-Z]/.test(kwL)) {
-    return [false, "특수문자나 숫자만으로는 등록 불가합니다."];
+    return new Array(false, "특수문자나 숫자만으로는 등록 불가합니다.");
   }
   const noSpace = kwL.replace(/\s+/g, "");
   if (new Set(noSpace).size === 1) {
-    return [false, `'${kw}'처럼 반복되는 단어는 등록 불가합니다.`];
+    return new Array(false, `'${kw}'처럼 반복되는 단어는 등록 불가합니다.`);
   }
   if (BLOCKED_KEYWORDS.some((b) => kwL.includes(b))) {
-    return [false, `'${kw}'은(는) 등록 금지 단어입니다.`];
+    return new Array(false, `'${kw}'은(는) 등록 금지 단어입니다.`);
   }
-  return [true, ""];
+  return new Array(true, "");
 }
 
 function stripTags(html) {
@@ -153,7 +153,7 @@ async function checkStrictNewPost(link) {
     const mainTxt = stripTags(mainMatch ? mainMatch[0] : html).slice(0, 600);
 
     if (mainTxt.includes("끌올") || mainTxt.includes("끌어올리")) return false;
-    if (["시간 전", "일 전", "달 전", "년 전", "주 전"].some((old) => mainTxt.includes(old))) {
+    if (new Array("시간 전", "일 전", "달 전", "년 전", "주 전").some((old) => mainTxt.includes(old))) {
       return false;
     }
 
@@ -181,7 +181,7 @@ async function checkStrictNewPost(link) {
 }
 
 async function fetchUrl(url, kw) {
-  const out = [];
+  const out = new Array();
   const seenInPage = new Set();
   try {
     const r = await fetch(url, { headers: HEADERS });
@@ -216,7 +216,7 @@ async function fetchUrl(url, kw) {
         const fullLink = `${DG_URL}/${parts.join("/")}/`;
         if (!seenInPage.has(fullLink)) {
           seenInPage.add(fullLink);
-          out.push([fullLink, txt]);
+          out.push(new Array(fullLink, txt));
         }
       }
     }
@@ -233,7 +233,10 @@ async function scanNationwide(token, state, kw, targetChatIds = null, isInit = f
   let newCount = 0;
   let changed = false;
 
-  for (const [link, txt] of allItems) {
+  for (const item of allItems) {
+    const link = item[0];
+    const txt = item[1];
+
     if (!state.global_known_links.has(link)) {
       state.global_known_links.add(link);
       changed = true;
@@ -251,8 +254,8 @@ async function scanNationwide(token, state, kw, targetChatIds = null, isInit = f
       continue;
     }
 
-    const receivers = [];
-    for (const cid of targetChatIds || []) {
+    const receivers = new Array();
+    for (const cid of targetChatIds || new Array()) {
       if (
         state.users[cid] &&
         state.users[cid].keywords.includes(kw) &&
@@ -298,32 +301,34 @@ async function handleTelegramUpdate(token, state, update) {
       "명령어: 단어입력(추가), 목록, 삭제 단어, 초기화\n(여러 개 추가 시 쉼표로 구분: 예) 아이폰, 맥북)"
     );
   } else if (txt === "목록") {
-    const kws = [...uData.keywords];
+    const kws = Array.from(uData.keywords);
     await sendTg(token, chatId, `현재 감시 키워드: ${kws.length ? kws.join(", ") : "없음"}`);
   } else if (txt === "초기화") {
-    uData.keywords = [];
-    stateChanged = true;
-    await sendTg(token, chatId, "키워드 초기화 완료!");
-  } else if (txt.startsWith("삭제 ")) {
-    const target = txt.slice(3).trim();
-    const idx = uData.keywords.indexOf(target);
-    if (idx !== -1) {
-      uData.keywords.splice(idx, 1);
-      stateChanged = true;
-const kws = [...uData.keywords];
+    uData.keywords = new Array();
+stateChanged = true;
+await sendTg(token, chatId, "키워드 초기화 완료!");
+} else if (txt.startsWith("삭제 ")) {
+const target = txt.slice(3).trim();
+const idx = uData.keywords.indexOf(target);
+if (idx !== -1) {
+uData.keywords.splice(idx, 1);
+stateChanged = true;
+const kws = Array.from(uData.keywords);
 await sendTg(token, chatId, '${target}' 삭제 완료\n현재 목록: ${kws.length ? kws.join(", ") : "없음"});
 } else {
 await sendTg(token, chatId, '${target}' 키워드는 목록에 없습니다.);
 }
 } else {
-const added = [];
-const rejected = [];
+const added = new Array();
+const rejected = new Array();
 const candidates = txt.split(",").map((x) => x.trim()).filter(Boolean);
 for (const k of candidates) {
 if (uData.keywords.includes(k)) continue;
-const [valid, reason] = isValidKeyword(k);
+const validRes = isValidKeyword(k);
+const valid = validRes[0];
+const reason = validRes[1];
 if (valid) {
-const res = await scanNationwide(token, state, k, [chatId], true);
+const res = await scanNationwide(token, state, k, new Array(chatId), true);
 if (res.changed) stateChanged = true;
 uData.keywords.push(k);
 added.push(k);
@@ -332,16 +337,16 @@ stateChanged = true;
 rejected.push(reason);
 }
 }
-const parts = [];
+const parts = new Array();
 if (added.length > 0) {
-const kws = [...uData.keywords];
+const kws = Array.from(uData.keywords);
 parts.push(✅ 감시 시작: ${added.join(", ")}\n전체 목록: ${kws.join(", ")});
 }
 if (rejected.length > 0) {
 parts.push(❌ 등록 불가:\n${rejected.join("\n")});
 }
 if (added.length === 0 && rejected.length === 0) {
-const kws = [...uData.keywords];
+const kws = Array.from(uData.keywords);
 parts.push(이미 등록된 키워드입니다: ${kws.join(", ")});
 }
 await sendTg(token, chatId, parts.join("\n\n"));
@@ -352,14 +357,16 @@ async function runScheduledScan(token, state) {
 const kwMap = {};
 for (const [cid, data] of Object.entries(state.users)) {
 for (const k of data.keywords) {
-if (!kwMap[k]) kwMap[k] = [];
+if (!kwMap[k]) kwMap[k] = new Array();
 kwMap[k].push(cid);
 }
 }
 const entries = Object.entries(kwMap);
 if (entries.length === 0) return false;
 let anyChanged = false;
-for (const [k, targetCids] of entries) {
+for (const entry of entries) {
+const k = entry[0];
+const targetCids = entry[1];
 const res = await scanNationwide(token, state, k, targetCids, false);
 if (res.changed) anyChanged = true;
 await sleep(1000);
