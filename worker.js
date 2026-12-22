@@ -37,6 +37,7 @@ const HEADERS = {
 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function loadData(env) {
   let raw = null;
   if (env.BOT_KV) {
@@ -126,6 +127,7 @@ function isValidKeyword(kw) {
   }
   return [true, ""];
 }
+
 function stripTags(html) {
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
@@ -221,6 +223,7 @@ async function fetchUrl(url, kw) {
   } catch (e) {}
   return out;
 }
+
 async function scanNationwide(token, state, kw, targetChatIds = null, isInit = false) {
   const qKw = encodeURIComponent(kw);
   const allItems = await fetchUrl(
@@ -307,111 +310,100 @@ async function handleTelegramUpdate(token, state, update) {
     if (idx !== -1) {
       uData.keywords.splice(idx, 1);
       stateChanged = true;
-      const kws = [...uData.keywords];
-      await sendTg(token, chatId, `'${target}' 삭제 완료\n현재 목록: ${kws.length ? kws.join(", ") : "없음"}`);
-    } else {
-      await sendTg(token, chatId, `'${target}' 키워드는 목록에 없습니다.`);
-    }
-  } else {
-    const added = [];
-    const rejected = [];
-    const candidates = txt.split(",").map((x) => x.trim()).filter(Boolean);
-
-    for (const k of candidates) {
-      if (uData.keywords.includes(k)) continue;
-      const [valid, reason] = isValidKeyword(k);
-      if (valid) {
-        const res = await scanNationwide(token, state, k, [chatId], true);
-        if (res.changed) stateChanged = true;
-        uData.keywords.push(k);
-        added.push(k);
-        stateChanged = true;
-      } else {
-        rejected.push(reason);
-      }
-    }
-
-    const parts = [];
-    if (added.length > 0) {
-      const kws = [...uData.keywords];
-      parts.push(`✅ 감시 시작: ${added.join(", ")}\n전체 목록: ${kws.join(", ")}`);
-    }
-    if (rejected.length > 0) {
-      parts.push(`❌ 등록 불가:\n${rejected.join("\n")}`);
-    }
-    if (added.length === 0 && rejected.length === 0) {
-      const kws = [...uData.keywords];
-      parts.push(`이미 등록된 키워드입니다: ${kws.join(", ")}`);
-    }
-    await sendTg(token, chatId, parts.join("\n\n"));
-  }
-
-  return stateChanged;
+const kws = [...uData.keywords];
+await sendTg(token, chatId, '${target}' 삭제 완료\n현재 목록: ${kws.length ? kws.join(", ") : "없음"});
+} else {
+await sendTg(token, chatId, '${target}' 키워드는 목록에 없습니다.);
+}
+} else {
+const added = [];
+const rejected = [];
+const candidates = txt.split(",").map((x) => x.trim()).filter(Boolean);
+for (const k of candidates) {
+if (uData.keywords.includes(k)) continue;
+const [valid, reason] = isValidKeyword(k);
+if (valid) {
+const res = await scanNationwide(token, state, k, [chatId], true);
+if (res.changed) stateChanged = true;
+uData.keywords.push(k);
+added.push(k);
+stateChanged = true;
+} else {
+rejected.push(reason);
+}
+}
+const parts = [];
+if (added.length > 0) {
+const kws = [...uData.keywords];
+parts.push(✅ 감시 시작: ${added.join(", ")}\n전체 목록: ${kws.join(", ")});
+}
+if (rejected.length > 0) {
+parts.push(❌ 등록 불가:\n${rejected.join("\n")});
+}
+if (added.length === 0 && rejected.length === 0) {
+const kws = [...uData.keywords];
+parts.push(이미 등록된 키워드입니다: ${kws.join(", ")});
+}
+await sendTg(token, chatId, parts.join("\n\n"));
+}
+return stateChanged;
 }
 async function runScheduledScan(token, state) {
-  const kwMap = {};
-  for (const [cid, data] of Object.entries(state.users)) {
-    for (const k of data.keywords) {
-      if (!kwMap[k]) kwMap[k] = [];
-      kwMap[k].push(cid);
-    }
-  }
-
-  const entries = Object.entries(kwMap);
-  if (entries.length === 0) return false;
-
-  let anyChanged = false;
-  for (const [k, targetCids] of entries) {
-    const res = await scanNationwide(token, state, k, targetCids, false);
-    if (res.changed) anyChanged = true;
-    await sleep(1000);
-  }
-  return anyChanged;
+const kwMap = {};
+for (const [cid, data] of Object.entries(state.users)) {
+for (const k of data.keywords) {
+if (!kwMap[k]) kwMap[k] = [];
+kwMap[k].push(cid);
 }
-
+}
+const entries = Object.entries(kwMap);
+if (entries.length === 0) return false;
+let anyChanged = false;
+for (const [k, targetCids] of entries) {
+const res = await scanNationwide(token, state, k, targetCids, false);
+if (res.changed) anyChanged = true;
+await sleep(1000);
+}
+return anyChanged;
+}
 export default {
-  async fetch(request, env, ctx) {
-    const url = new URL(request.url);
-    const token = env.TOKEN || DEFAULT_TOKEN;
-
-    if (url.pathname === "/setup") {
-      const webhookUrl = `${url.origin}/webhook`;
-      const res = await fetch(`${TG_BASE}${token}/setWebhook`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl })
-      });
-      return new Response(await res.text(), {
-        headers: { "Content-Type": "application/json;charset=UTF-8" }
-      });
-    }
-
-    if (url.pathname === "/run") {
-      const state = await loadData(env);
-      const changed = await runScheduledScan(token, state);
-      if (changed) await saveData(env, state);
-      return new Response("OK - Manual Scan Done");
-    }
-
-    if (url.pathname === "/webhook" && request.method === "POST") {
-      try {
-        const update = await request.json();
-        const state = await loadData(env);
-        const changed = await handleTelegramUpdate(token, state, update);
-        if (changed) await saveData(env, state);
-      } catch (e) {}
-      return new Response("OK");
-    }
-
-    return new Response("Bot Worker Running", {
-      headers: { "Content-Type": "text/plain;charset=UTF-8" }
-    });
-  },
-
-  async scheduled(event, env, ctx) {
-    const token = env.TOKEN || DEFAULT_TOKEN;
-    const state = await loadData(env);
-    const changed = await runScheduledScan(token, state);
-    if (changed) await saveData(env, state);
-  }
+async fetch(request, env, ctx) {
+const url = new URL(request.url);
+const token = env.TOKEN || DEFAULT_TOKEN;
+if (url.pathname === "/setup") {
+const webhookUrl = ${url.origin}/webhook;
+const res = await fetch(${TG_BASE}${token}/setWebhook, {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({ url: webhookUrl })
+});
+return new Response(await res.text(), {
+headers: { "Content-Type": "application/json;charset=UTF-8" }
+});
+}
+if (url.pathname === "/run") {
+const state = await loadData(env);
+const changed = await runScheduledScan(token, state);
+if (changed) await saveData(env, state);
+return new Response("OK - Manual Scan Done");
+}
+if (url.pathname === "/webhook" && request.method === "POST") {
+try {
+const update = await request.json();
+const state = await loadData(env);
+const changed = await handleTelegramUpdate(token, state, update);
+if (changed) await saveData(env, state);
+} catch (e) {}
+return new Response("OK");
+}
+return new Response("Bot Worker Running", {
+headers: { "Content-Type": "text/plain;charset=UTF-8" }
+});
+},
+async scheduled(event, env, ctx) {
+const token = env.TOKEN || DEFAULT_TOKEN;
+const state = await loadData(env);
+const changed = await runScheduledScan(token, state);
+if (changed) await saveData(env, state);
+}
 };
