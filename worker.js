@@ -103,7 +103,7 @@ function getUser(state, chatId) {
 
 async function sendTg(token, chatId, msg) {
   try {
-    await fetch(`${TG_BASE}${token}/sendMessage`, {
+    await fetch(TG_BASE + token + "/sendMessage", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ chat_id: chatId, text: msg, disable_web_page_preview: true })
@@ -120,10 +120,10 @@ function isValidKeyword(kw) {
   }
   const noSpace = kwL.replace(/\s+/g, "");
   if (new Set(noSpace).size === 1) {
-    return new Array(false, `'${kw}'처럼 반복되는 단어는 등록 불가합니다.`);
+    return new Array(false, "'" + kw + "'처럼 반복되는 단어는 등록 불가합니다.");
   }
   if (BLOCKED_KEYWORDS.some((b) => kwL.includes(b))) {
-    return new Array(false, `'${kw}'은(는) 등록 금지 단어입니다.`);
+    return new Array(false, "'" + kw + "'은(는) 등록 금지 단어입니다.");
   }
   return new Array(true, "");
 }
@@ -150,7 +150,7 @@ async function checkStrictNewPost(link) {
     const html = await r.text();
 
     const mainMatch = html.match(/<main[\s\S]*?<\/main>/i);
-    const mainTxt = stripTags(mainMatch ? mainMatch[0] : html).slice(0, 600);
+    const mainTxt = stripTags(mainMatch ? mainMatch.at(0) : html).slice(0, 600);
 
     if (mainTxt.includes("끌올") || mainTxt.includes("끌어올리")) return false;
     if (new Array("시간 전", "일 전", "달 전", "년 전", "주 전").some((old) => mainTxt.includes(old))) {
@@ -161,11 +161,11 @@ async function checkStrictNewPost(link) {
     const bMatch = html.match(/"boostedAt"\s*:\s*"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[^"]*)"/);
 
     if (cMatch) {
-      const cMs = Date.parse(cMatch[1]);
+      const cMs = Date.parse(cMatch.at(1));
       if (!Number.isNaN(cMs)) {
         if ((Date.now() - cMs) / 60000.0 > MAX_AGE_MINUTES) return false;
         if (bMatch) {
-          const bMs = Date.parse(bMatch[1]);
+          const bMs = Date.parse(bMatch.at(1));
           if (!Number.isNaN(bMs) && Math.abs((bMs - cMs) / 1000.0) > 60) return false;
         }
         return true;
@@ -174,7 +174,7 @@ async function checkStrictNewPost(link) {
 
     if (mainTxt.includes("방금") || mainTxt.includes("초 전")) return true;
     const m = mainTxt.match(/(\d+)\s*분\s*전/);
-    return Boolean(m && parseInt(m[1], 10) <= MAX_AGE_MINUTES);
+    return Boolean(m && parseInt(m.at(1), 10) <= MAX_AGE_MINUTES);
   } catch (e) {
     return false;
   }
@@ -191,8 +191,8 @@ async function fetchUrl(url, kw) {
     const anchorRegex = /<a\b[^>]*href=["']([^"']*\/kr\/buy-sell\/[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
     let match;
     while ((match = anchorRegex.exec(html)) !== null) {
-      const rawHref = match[1];
-      const innerHtml = match[2];
+      const rawHref = match.at(1);
+      const innerHtml = match.at(2);
 
       let pathname = rawHref;
       try {
@@ -200,7 +200,7 @@ async function fetchUrl(url, kw) {
       } catch (e) {}
 
       const parts = pathname.replace(/\/+$/, "").split("/").filter(Boolean);
-      if (parts.length < 3 || parts[0] !== "kr" || parts[1] !== "buy-sell") continue;
+      if (parts.length < 3 || parts.at(0) !== "kr" || parts.at(1) !== "buy-sell") continue;
 
       const txt = innerHtml
         .replace(/<[^>]+>/g, "|")
@@ -213,7 +213,7 @@ async function fetchUrl(url, kw) {
       const kwClean = kw.replace(/\s+/g, "").toLowerCase();
 
       if (txt && cleanTxt.includes(kwClean) && !EXCLUDE.some((e) => cleanTxt.includes(e))) {
-        const fullLink = `${DG_URL}/${parts.join("/")}/`;
+        const fullLink = DG_URL + "/" + parts.join("/") + "/";
         if (!seenInPage.has(fullLink)) {
           seenInPage.add(fullLink);
           out.push(new Array(fullLink, txt));
@@ -227,7 +227,7 @@ async function fetchUrl(url, kw) {
 async function scanNationwide(token, state, kw, targetChatIds = null, isInit = false) {
   const qKw = encodeURIComponent(kw);
   const allItems = await fetchUrl(
-    `${DG_URL}/kr/buy-sell/?only_on_sale=true&search=${qKw}&sort=created_at`,
+    DG_URL + "/kr/buy-sell/?only_on_sale=true&search=" + qKw + "&sort=created_at",
     kw
   );
   let newCount = 0;
@@ -270,7 +270,7 @@ async function scanNationwide(token, state, kw, targetChatIds = null, isInit = f
     if (receivers.length > 0) {
       if (await checkStrictNewPost(link)) {
         newCount += 1;
-        const msg = `🚨 [전국 순수 신규 매물]\n🔎 키워드: ${kw}\n📦 정보: ${txt}\n🔗 링크: ${link}`;
+        const msg = "🚨 [전국 순수 신규 매물]\n🔎 키워드: " + kw + "\n📦 정보: " + txt + "\n🔗 링크: " + link;
         for (const cid of receivers) {
           await sendTg(token, cid, msg);
         }
@@ -302,7 +302,7 @@ async function handleTelegramUpdate(token, state, update) {
     );
   } else if (txt === "목록") {
     const kws = Array.from(uData.keywords);
-    await sendTg(token, chatId, `현재 감시 키워드: ${kws.length ? kws.join(", ") : "없음"}`);
+    await sendTg(token, chatId, "현재 감시 키워드: " + (kws.length ? kws.join(", ") : "없음"));
 } else if (txt === "초기화") {
 uData.keywords = new Array();
 stateChanged = true;
@@ -314,9 +314,9 @@ if (idx !== -1) {
 uData.keywords.splice(idx, 1);
 stateChanged = true;
 const kws = Array.from(uData.keywords);
-await sendTg(token, chatId, '${target}' 삭제 완료\n현재 목록: ${kws.length ? kws.join(", ") : "없음"});
+await sendTg(token, chatId, "'" + target + "' 삭제 완료\n현재 목록: " + (kws.length ? kws.join(", ") : "없음"));
 } else {
-await sendTg(token, chatId, '${target}' 키워드는 목록에 없습니다.);
+await sendTg(token, chatId, "'" + target + "' 키워드는 목록에 없습니다.");
 }
 } else {
 const added = new Array();
@@ -340,14 +340,14 @@ rejected.push(reason);
 const parts = new Array();
 if (added.length > 0) {
 const kws = Array.from(uData.keywords);
-parts.push(✅ 감시 시작: ${added.join(", ")}\n전체 목록: ${kws.join(", ")});
+parts.push("✅ 감시 시작: " + added.join(", ") + "\n전체 목록: " + kws.join(", "));
 }
 if (rejected.length > 0) {
-parts.push(❌ 등록 불가:\n${rejected.join("\n")});
+parts.push("❌ 등록 불가:\n" + rejected.join("\n"));
 }
 if (added.length === 0 && rejected.length === 0) {
 const kws = Array.from(uData.keywords);
-parts.push(이미 등록된 키워드입니다: ${kws.join(", ")});
+parts.push("이미 등록된 키워드입니다: " + kws.join(", "));
 }
 await sendTg(token, chatId, parts.join("\n\n"));
 }
@@ -378,8 +378,8 @@ async fetch(request, env, ctx) {
 const url = new URL(request.url);
 const token = env.TOKEN || DEFAULT_TOKEN;
 if (url.pathname === "/setup") {
-const webhookUrl = ${url.origin}/webhook;
-const res = await fetch(${TG_BASE}${token}/setWebhook, {
+const webhookUrl = url.origin + "/webhook";
+const res = await fetch(TG_BASE + token + "/setWebhook", {
 method: "POST",
 headers: { "Content-Type": "application/json" },
 body: JSON.stringify({ url: webhookUrl })
